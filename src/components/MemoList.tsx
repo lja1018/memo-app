@@ -11,12 +11,13 @@ interface MemoListProps {
   onSearchChange: (query: string) => void
   onCategoryChange: (category: string) => void
   onEditMemo: (memo: Memo) => void
-  onDeleteMemo: (id: string) => void
+  onDeleteMemo: (id: string) => Promise<void>
   stats: {
     total: number
     filtered: number
     byCategory: Record<string, number>
   }
+  onOpenDetail?: (memo: Memo) => void
 }
 
 export default function MemoList({
@@ -29,6 +30,7 @@ export default function MemoList({
   onEditMemo,
   onDeleteMemo,
   stats,
+  onOpenDetail,
 }: MemoListProps) {
   if (loading) {
     return (
@@ -153,6 +155,7 @@ export default function MemoList({
               memo={memo}
               onEdit={onEditMemo}
               onDelete={onDeleteMemo}
+              onOpenDetail={onOpenDetail}
             />
           ))}
         </div>
