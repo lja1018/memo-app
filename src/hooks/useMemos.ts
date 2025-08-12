@@ -1,10 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { v4 as uuidv4 } from 'uuid'
 import { Memo, MemoFormData } from '@/types/memo'
-import { localStorageUtils } from '@/utils/localStorage'
-import { seedSampleData } from '@/utils/seedData'
+import { supabase, mapDatabaseMemoToMemo, mapMemoToInsert, mapMemoToUpdate, DatabaseMemo } from '@/lib/supabase'
 
 export const useMemos = () => {
   const [memos, setMemos] = useState<Memo[]>([])
@@ -13,13 +11,21 @@ export const useMemos = () => {
   const [selectedCategory, setSelectedCategory] = useState('all')
 
   // 메모 로드
-  useEffect(() => {
+  const loadMemos = useCallback(async () => {
     setLoading(true)
     try {
-      // 샘플 데이터 시딩 (기존 데이터가 없을 때만)
-      seedSampleData()
-      const loadedMemos = localStorageUtils.getMemos()
-      setMemos(loadedMemos)
+      const { data, error } = await supabase
+        .from('memos')
+        .select('*')
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        console.error('Error loading memos:', error)
+        return
+      }
+
+      const mappedMemos = data?.map(mapDatabaseMemoToMemo) || []
+      setMemos(mappedMemos)
     } catch (error) {
       console.error('Failed to load memos:', error)
     } finally {
@@ -27,43 +33,81 @@ export const useMemos = () => {
     }
   }, [])
 
+  useEffect(() => {
+    loadMemos()
+  }, [loadMemos])
+
   // 메모 생성
-  const createMemo = useCallback((formData: MemoFormData): Memo => {
-    const newMemo: Memo = {
-      id: uuidv4(),
-      ...formData,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+  const createMemo = useCallback(async (formData: MemoFormData): Promise<Memo | null> => {
+    try {
+      const insertData = mapMemoToInsert(formData)
+      const { data, error } = await supabase
+        .from('memos')
+        .insert(insertData)
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error creating memo:', error)
+        return null
+      }
+
+      const newMemo = mapDatabaseMemoToMemo(data as DatabaseMemo)
+      setMemos(prev => [newMemo, ...prev])
+      return newMemo
+    } catch (error) {
+      console.error('Failed to create memo:', error)
+      return null
     }
-
-    localStorageUtils.addMemo(newMemo)
-    setMemos(prev => [newMemo, ...prev])
-
-    return newMemo
   }, [])
 
   // 메모 업데이트
   const updateMemo = useCallback(
-    (id: string, formData: MemoFormData): void => {
-      const existingMemo = memos.find(memo => memo.id === id)
-      if (!existingMemo) return
+    async (id: string, formData: MemoFormData): Promise<boolean> => {
+      try {
+        const updateData = mapMemoToUpdate(formData)
+        const { data, error } = await supabase
+          .from('memos')
+          .update(updateData)
+          .eq('id', id)
+          .select()
+          .single()
 
-      const updatedMemo: Memo = {
-        ...existingMemo,
-        ...formData,
-        updatedAt: new Date().toISOString(),
+        if (error) {
+          console.error('Error updating memo:', error)
+          return false
+        }
+
+        const updatedMemo = mapDatabaseMemoToMemo(data as DatabaseMemo)
+        setMemos(prev => prev.map(memo => (memo.id === id ? updatedMemo : memo)))
+        return true
+      } catch (error) {
+        console.error('Failed to update memo:', error)
+        return false
       }
-
-      localStorageUtils.updateMemo(updatedMemo)
-      setMemos(prev => prev.map(memo => (memo.id === id ? updatedMemo : memo)))
     },
-    [memos]
+    []
   )
 
   // 메모 삭제
-  const deleteMemo = useCallback((id: string): void => {
-    localStorageUtils.deleteMemo(id)
-    setMemos(prev => prev.filter(memo => memo.id !== id))
+  const deleteMemo = useCallback(async (id: string): Promise<boolean> => {
+    try {
+      const { error } = await supabase
+        .from('memos')
+        .delete()
+        .eq('id', id)
+
+      if (error) {
+        console.error('Error deleting memo:', error)
+        return false
+      }
+
+      setMemos(prev => prev.filter(memo => memo.id !== id))
+      return true
+    } catch (error) {
+      console.error('Failed to delete memo:', error)
+      return false
+    }
   }, [])
 
   // 메모 검색
@@ -108,11 +152,26 @@ export const useMemos = () => {
   }, [memos, selectedCategory, searchQuery])
 
   // 모든 메모 삭제
-  const clearAllMemos = useCallback((): void => {
-    localStorageUtils.clearMemos()
-    setMemos([])
-    setSearchQuery('')
-    setSelectedCategory('all')
+  const clearAllMemos = useCallback(async (): Promise<boolean> => {
+    try {
+      const { error } = await supabase
+        .from('memos')
+        .delete()
+        .neq('id', '00000000-0000-0000-0000-000000000000') // 모든 행 삭제
+
+      if (error) {
+        console.error('Error clearing all memos:', error)
+        return false
+      }
+
+      setMemos([])
+      setSearchQuery('')
+      setSelectedCategory('all')
+      return true
+    } catch (error) {
+      console.error('Failed to clear all memos:', error)
+      return false
+    }
   }, [])
 
   // 통계 정보

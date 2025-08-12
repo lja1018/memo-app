@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import '@uiw/react-md-editor/markdown-editor.css';
+@import '@uiw/react-markdown-preview/markdown.css';
 
 :root {
   --background: #ffffff;
@@ -38,4 +40,49 @@ body {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* MDEditor customizations */
+.w-md-editor {
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+.w-md-editor-text-container .w-md-editor-text,
+.w-md-editor-text-container .w-md-editor-text-input {
+  border-radius: 0 !important;
+}
+
+.w-md-editor.w-md-editor-focus {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.w-md-editor-bar {
+  border-bottom: 1px solid #e5e7eb !important;
+}
+
+/* Hide the drag bar */
+.w-md-editor-bar-divider {
+  display: none !important;
+}
+
+/* Ensure markdown preview maintains proper spacing */
+.wmde-markdown {
+  background-color: transparent !important;
+  font-family: inherit !important;
+}
+
+.wmde-markdown h1, .wmde-markdown h2, .wmde-markdown h3,
+.wmde-markdown h4, .wmde-markdown h5, .wmde-markdown h6 {
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.wmde-markdown p {
+  margin-bottom: 1em;
+}
+
+.wmde-markdown ul, .wmde-markdown ol {
+  margin-bottom: 1em;
 }
